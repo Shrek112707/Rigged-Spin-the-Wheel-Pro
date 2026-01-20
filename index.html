@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Spin Studio</title>
+    <style>
+        :root {
+            --accent: #6366f1;
+            --accent-hover: #4f46e5;
+            --bg-main: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --danger: #ef4444;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 420px;
+            background: var(--bg-card);
+            border-right: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            box-sizing: border-box;
+            box-shadow: 10px 0 15px rgba(0,0,0,0.2);
+            z-index: 20;
+        }
+
+        .sidebar h2 { margin: 0 0 5px 0; font-size: 1.4rem; }
+        .sidebar p { color: var(--text-dim); font-size: 0.85rem; margin-bottom: 20px; }
+
+        .section-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            font-weight: 800;
+            color: var(--accent);
+            letter-spacing: 1px;
+            margin: 15px 0 10px 0;
+            display: block;
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #0f172a;
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        #rig-area {
+            display: none;
+            background: rgba(239, 68, 68, 0.1);
+            padding: 14px;
+            border-radius: 10px;
+            border: 1px solid var(--danger);
+            margin-bottom: 15px;
+        }
+
+        select {
+            width: 100%;
+            background: #0f172a;
+            color: white;
+            border: 1px solid #334155;
+            padding: 8px;
+            border-radius: 6px;
+        }
+
+        .slices-container {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .slice-item {
+            display: grid;
+            grid-template-columns: 30px 1fr 60px 30px;
+            gap: 8px;
+            background: #273549;
+            padding: 8px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+
+        .slice-item input {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: white;
+            padding: 5px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+
+        .btn-add {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 700;
+            margin-top: 10px;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        #wheel-container {
+            position: relative;
+            width: 520px;
+            height: 520px;
+        }
+
+        #pointer {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 50px;
+            background: var(--text-main);
+            clip-path: polygon(50% 100%, 0 0, 100% 0);
+            z-index: 100;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            transition: transform 6s cubic-bezier(0.15, 0, 0.1, 1);
+        }
+
+        .center-lock {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px;
+            height: 50px;
+            background: white;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 10;
+            border: 5px solid var(--bg-card);
+        }
+
+        .spin-btn {
+            margin-top: 30px;
+            padding: 16px 50px;
+            font-size: 1.3rem;
+            font-weight: 900;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        #result-banner {
+            position: absolute;
+            top: 10%;
+            font-size: 2rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            opacity: 0;
+            transition: 0.5s;
+        }
+        #result-banner.show { opacity: 1; transform: translateY(20px); }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>Spin Studio Pro</h2>
+        <p>Dynamic weights & secret rigging.</p>
+
+        <div id="rig-area">
+            <span class="section-label" style="color: var(--danger)">⚠️ Rigged Outcome</span>
+            <select id="rigSelect">
+                <option value="random">Fair (Random)</option>
+            </select>
+        </div>
+
+        <div class="toggle-row">
+            <span style="font-size: 0.9rem; font-weight: 600;">Show Percentages</span>
+            <input type="checkbox" id="showPercent" onchange="drawWheel()" style="width: 20px; height: 20px; cursor: pointer;">
+        </div>
+
+        <span class="section-label">Options & Weights</span>
+        <div class="slices-container" id="slices-list"></div>
+
+        <button class="btn-add" onclick="addSlice()">+ Add New Slice</button>
+    </div>
+
+    <div class="main-content">
+        <div id="result-banner">Winner!</div>
+        <div id="wheel-container">
+            <div id="pointer"></div>
+            <div class="center-lock" onclick="handleCenterClick()"></div>
+            <canvas id="wheel" width="1000" height="1000"></canvas>
+        </div>
+        <button class="spin-btn" onclick="spin()">SPIN WHEEL</button>
+    </div>
+
+    <script>
+        let wheelData = [
+            { label: "Grand Prize", color: "#6366f1", weight: 1 },
+            { label: "Small Win", color: "#10b981", weight: 3 },
+            { label: "Better Luck", color: "#475569", weight: 4 },
+            { label: "Gift Card", color: "#f59e0b", weight: 2 }
+        ];
+
+        let currentRotation = 0;
+        let isSpinning = false;
+        let secretClicks = 0;
+        const canvas = document.getElementById('wheel');
+        const ctx = canvas.getContext('2d');
+
+        function handleCenterClick() {
+            secretClicks = secretClicks + 1;
+            if (secretClicks >= 5) {
+                const el = document.getElementById('rig-area');
+                if (el.style.display === 'block') {
+                    el.style.display = 'none';
+                } else {
+                    el.style.display = 'block';
+                }
+                secretClicks = 0;
+            }
+        }
+
+        function drawWheel() {
+            let totalWeight = 0;
+            for (let i = 0; i < wheelData.length; i++) {
+                totalWeight = totalWeight + parseFloat(wheelData[i].weight);
+            }
+
+            const showPct = document.getElementById('showPercent').checked;
+            const size = canvas.width;
+            const center = size / 2;
+            let currentAngle = 0;
+
+            ctx.clearRect(0, 0, size, size);
+
+            for (let i = 0; i < wheelData.length; i++) {
+                const slice = wheelData[i];
+                const weight = parseFloat(slice.weight);
+                const sliceAngle = (weight / totalWeight) * (Math.PI * 2);
+
+                ctx.beginPath();
+                ctx.fillStyle = slice.color;
+                ctx.moveTo(center, center);
+                ctx.arc(center, center, center - 10, currentAngle, currentAngle + sliceAngle);
+                ctx.fill();
+                ctx.strokeStyle = "rgba(15, 23, 42, 0.4)";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(center, center);
+                ctx.rotate(currentAngle + sliceAngle / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "white";
+                ctx.font = "bold 32px sans-serif";
+                
+                let text = slice.label;
+                if (showPct) {
+                    const pct = Math.round((weight / totalWeight) * 100);
+                    text = text + " (" + pct + "%)";
+                }
+                
+                ctx.fillText(text, center - 60, 12);
+                ctx.restore();
+
+                currentAngle = currentAngle + sliceAngle;
+            }
+        }
+
+        function spin() {
+            if (isSpinning) {
+                return;
+            }
+            
+            isSpinning = true;
+            document.getElementById('result-banner').classList.remove('show');
+
+            let totalWeight = 0;
+            for (let i = 0; i < wheelData.length; i++) {
+                totalWeight = totalWeight + parseFloat(wheelData[i].weight);
+            }
+
+            const rigValue = document.getElementById('rigSelect').value;
+            
+            let winnerIndex = 0;
+            if (rigValue === "random") {
+                let randomValue = Math.random() * totalWeight;
+                for (let i = 0; i < wheelData.length; i++) {
+                    randomValue = randomValue - parseFloat(wheelData[i].weight);
+                    if (randomValue <= 0) { 
+                        winnerIndex = i; 
+                        break; 
+                    }
+                }
+            } else {
+                winnerIndex = parseInt(rigValue);
+            }
+
+            let startAngleDeg = 0;
+            for (let i = 0; i < winnerIndex; i++) {
+                startAngleDeg = startAngleDeg + (parseFloat(wheelData[i].weight) / totalWeight) * 360;
+            }
+            const sliceWidthDeg = (parseFloat(wheelData[winnerIndex].weight) / totalWeight) * 360;
+            const targetPos = startAngleDeg + (sliceWidthDeg / 2);
+            
+            const landingRotation = (360 - targetPos) + 270;
+            const extraSpins = 2880; 
+            currentRotation = currentRotation + extraSpins + (landingRotation - (currentRotation % 360));
+
+            canvas.style.transform = "rotate(" + currentRotation + "deg)";
+
+            setTimeout(function() {
+                isSpinning = false;
+                const banner = document.getElementById('result-banner');
+                banner.innerText = wheelData[winnerIndex].label;
+                banner.classList.add('show');
+            }, 6000);
+        }
+
+        function buildUI() {
+            const list = document.getElementById('slices-list');
+            const rigSelect = document.getElementById('rigSelect');
+            const currentRig = rigSelect.value;
+            list.innerHTML = "";
+            rigSelect.innerHTML = '<option value="random">Fair (Random)</option>';
+
+            for (let i = 0; i < wheelData.length; i++) {
+                const slice = wheelData[i];
+                const div = document.createElement('div');
+                div.className = 'slice-item';
+                div.innerHTML = `
+                    <input type="color" value="${slice.color}" oninput="updateSliceColor(${i}, this.value)">
+                    <input type="text" value="${slice.label}" oninput="updateLabel(${i}, this.value)">
+                    <input type="number" value="${slice.weight}" min="0.1" step="0.1" oninput="updateWeight(${i}, this.value)">
+                    <button style="background:none; border:none; color:#94a3b8; cursor:pointer;" onclick="removeSlice(${i})">✕</button>
+                `;
+                list.appendChild(div);
+
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = "Rig: " + slice.label;
+                if (currentRig == i) {
+                    opt.selected = true;
+                }
+                rigSelect.appendChild(opt);
+            }
+            drawWheel();
+        }
+
+        function updateSliceColor(i, val) {
+            wheelData[i].color = val;
+            drawWheel();
+        }
+
+        function updateWeight(i, val) {
+            wheelData[i].weight = val;
+            drawWheel();
+            buildUI();
+        }
+
+        function updateLabel(i, val) {
+            wheelData[i].label = val;
+            drawWheel();
+            const rigOptions = document.getElementById('rigSelect').options;
+            const targetOpt = rigOptions[i+1];
+            if (targetOpt) {
+                targetOpt.textContent = "Rig: " + val;
+            }
+        }
+
+        function addSlice() {
+            wheelData.push({ label: "New Prize", color: "#6366f1", weight: 1 });
+            buildUI();
+        }
+
+        function removeSlice(i) {
+            if (wheelData.length > 2) {
+                wheelData.splice(i, 1);
+                buildUI();
+            }
+        }
+
+        buildUI();
+    </script>
+</body>
+</html>
